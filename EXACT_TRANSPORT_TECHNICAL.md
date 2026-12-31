@@ -11,9 +11,9 @@ formalism, methods, results tables, and limitations. All numbers trace to JSON a
 
 ## Abstract
 
-We show that a single transformer forward pass decomposes exactly into (i) a **Control State** Γ —
+We show that a single transformer forward pass decomposes exactly into (i) a **Control State** Γ -
 per-token RMSNorm scales, post-softmax attention matrices, and SwiGLU gate activations recorded
-during the live pass — and (ii) a **strictly linear transport** that reproduces the model's logits
+during the live pass - and (ii) a **strictly linear transport** that reproduces the model's logits
 to its floating-point floor. Freezing Γ converts attribution into algebra: any logit margin
 decomposes exactly (residuals ≤ 3.3e-14 internally) over tokens, heads, and neurons, along both a
 value channel and a control channel (why the gates fired). Applied across 8 models (135M→7B),
@@ -33,9 +33,9 @@ SwiGLU cascade on fixed attention slots.
 
 For a prompt `x` with embeddings `E(x) ∈ R^{T×d}`, record during one live forward pass:
 
-- `c1^(l)_t, c2^(l)_t, c_final,t > 0` — RMSNorm inverse-RMS scales per token/layer,
-- `A^(l,h) ∈ R^{T×T}` — post-softmax attention (RoPE, causal mask, sliding window, QK-Norm absorbed),
-- `gR^(l) = SiLU(Ỹ^(l) Wg^(l))` — SwiGLU gate activations.
+- `c1^(l)_t, c2^(l)_t, c_final,t > 0` - RMSNorm inverse-RMS scales per token/layer,
+- `A^(l,h) ∈ R^{T×T}` - post-softmax attention (RoPE, causal mask, sliding window, QK-Norm absorbed),
+- `gR^(l) = SiLU(Ỹ^(l) Wg^(l))` - SwiGLU gate activations.
 
 With Γ fixed, every block is an exact affine map (linear when no biases):
 
@@ -120,13 +120,13 @@ Source: `results/scaling_leaderboard.csv`, compiled by `analysis/compile_leaderb
 count (r(log params) = −0.96, N=8 sweep models) while cos_L (layer-depth profile) stays locked
 (0.44–0.77, except NoPE SmolLM3 at 0.275); cos_g mean stays ~0.03–0.06 everywhere (disjoint
 islands) while antonym pairs sharing a concept axis spike to +0.51…+0.93. Flips show no scale
-law — newer/larger bases carry stronger parametric priors (m1 to −16.8) that resist single-sentence
+law - newer/larger bases carry stronger parametric priors (m1 to −16.8) that resist single-sentence
 contradictions even as d_ctl swings grow. Dynamic compensation sign is family-specific
 (SmolLM2/Qwen2.5 positive at ≥3B; Qwen3/SmolLM3 ≈ 0/negative), not a universal scaling law.
 
 ## 3. The five pillars
 
-### Pillar I — Exact transport and the two-object picture
+### Pillar I - Exact transport and the two-object picture
 
 Frozen-Γ reconstruction is exact to the floating-point floor on every family tested (MHA/GQA,
 RoPE/NoPE, QK-Norm, affine-bias). Global smooth surrogates fail this test by 9–10 orders of
@@ -135,7 +135,7 @@ logit error for exact transport), and capture only the stereotyped norm-reshapin
 (ε_Δ 0.04–0.22 at L11/L12/L28/L29 on 135M). Learned weights are an atlas of gated local linear
 operators; a pass is a walk through it.
 
-### Pillar II — Post-training & chat steering (Qwen2.5-3B triple, verified from JSONs)
+### Pillar II - Post-training & chat steering (Qwen2.5-3B triple, verified from JSONs)
 
 | Regime | Flips | Mean m2 | Mean dyn |
 |---|---|---|---|
@@ -150,7 +150,7 @@ positive on 10/10 topics, earth +0.311 to grass +1.914; L31H2 flips opposite +0.
 a domain-locked colour bus L33H14 emerges (+1.728 mean, only colour topics), and Hydra
 self-healing switches on (mean dyn +1.576; snow recovery 100.1%).
 
-### Pillar III — The gated bV power rail (L32H7 QK+RoPE audit)
+### Pillar III - The gated bV power rail (L32H7 QK+RoPE audit)
 
 Qwen2.5's constant `v_proj` bias, transported through upstream gates Γ<32, carries **93–103% of
 L32H7's QK flip** (query-side bV delta vs Δs: grass +2.278/+2.218, capital +2.213/+2.184,
@@ -161,7 +161,7 @@ Linear steering by system tokens is structural, not semantic: dominant query dri
 it: A-mass collapses ~10× onto chat delimiters (~50–55%), and on snow surges onto B
 (3.1%→21.4%). Any attribution that drops affine biases misses most of this decision.
 
-### Pillar IV — 2-hop composition and Hydra collapse
+### Pillar IV - 2-hop composition and Hydra collapse
 
 In-context 2-hop flips are ~100% control (d_val ≈ 0: the bridge swap has no linear overlap with
 the answer contrast) and attention-dominated (sum_A 65–118% of control, late bands L24–35);
@@ -171,7 +171,7 @@ Cross-hop QK decomposition into the Hop-2 query shows upstream MLPs outvoting up
 tiny (+0.01…+0.10). Unlike 1-hop chat, Hydra backup collapses (−17%…+13% recovery; flips
 destroyed on city_metal/temp_color): multi-hop chains bottleneck through a narrow late head set.
 
-### Pillar V — Multi-token CoT faithfulness and the routing taxonomy
+### Pillar V - Multi-token CoT faithfulness and the routing taxonomy
 
 Single-pass capture over a greedy rollout yields exact per-step attributions
 (system/user/self_cot/bV-rail decomposition, residuals ≤7.1e-05 at fp32). On `27+48`:
@@ -190,7 +190,7 @@ faithful Hop-2 chaining (L34H14/L33H14/L31H7/L32H7 → 'gold').
 
 Exact frozen-Γ attribution is a per-pass accounting microscope, not a replacement for separate
 structural work on global routing graphs, bridge heads, or FLOOD pruning (companion repo:
-https://github.com/HmbleCreator/Flood-based-Pruning-for-LLM-Efficiency — global communication
+https://github.com/HmbleCreator/Flood-based-Pruning-for-LLM-Efficiency - global communication
 topology and topological pruning; proprietary research-only license). Static corpus graphs map
 the permanent plumbing; this framework resolves single-prompt cancellations, gate switches, and
 3-term Hydra/cascade dynamics that corpus averages smooth over.
@@ -200,7 +200,7 @@ the permanent plumbing; this framework resolves single-prompt cancellations, gat
 - Attribution ≠ causation: frozen-Γ value flow and removal effects routinely disagree (SmolLM-135M
   L11·H1: 16/16 LOO, ~0 ablation; chat snow: +13.28 direct write, +0.02 live effect).
   The 3-term split is the correct accounting; most other literature conflates the two.
-- Telescope per-slot values are a 2-order (forward/reverse) average — sums exact, individual
+- Telescope per-slot values are a 2-order (forward/reverse) average - sums exact, individual
   slots convention-dependent (κ up to 58.9/topic in chat mode).
 - Final-layer "axis-brake" suppressor labels are sign-consistent interpretations of neurons
   *selected* as strongest negatives; no neuron ablation has proven causality.
@@ -209,7 +209,7 @@ the permanent plumbing; this framework resolves single-prompt cancellations, gat
   by differing head counts/dimensions.
 - Cost: a few frozen transports per prompt (seconds on T4 at 7B for the adjoint telescope;
   minutes on CPU at 135M for full sweeps). fp16 live forwards can overflow (Qwen2.5-7B eager
-  NaN at L27) — mitigated by SDPA-rerun + float64 A-recompute fallback (verified 2.2e-06 vs eager).
+  NaN at L27) - mitigated by SDPA-rerun + float64 A-recompute fallback (verified 2.2e-06 vs eager).
 - Provenance boundary: exact graphs give in-context token and weight-row provenance.
   Linking a firing SwiGLU row to pretraining documents is impossible from weights alone.
 - Chat-template exact wording for the Phase-9 chat run is recorded in `DOCUMENTATION.md`
