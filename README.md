@@ -1,4 +1,3 @@
-```markdown
 # An Exact Inference Microscope for Transformers
 
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
@@ -265,5 +264,3 @@ python experiments/02_exact_transport/exact_transport_v3.py
 
 # 3. Scaling, L32H7 control trace, and harder regimes (standalone, T4-class GPU)
 # Run scripts in experiments/03_scaling_sweeps/, 04_instruct_pair/, and 05_harder_regimes/
-
-```
