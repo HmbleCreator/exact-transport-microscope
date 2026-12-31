@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control-Value Exact Transport Microscope</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+          colors: {
+            canvas: '#08090B',
+            surface: '#111318',
+            surface2: '#161A22',
+            hairline: '#1E232D',
+            valCyan: '#38BDF8',
+            ctlAmber: '#F59E0B',
+            negRose: '#FB7185',
+            okEmerald: '#34D399',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom scrollbar for aerospace dark canvas */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #08090B; }
+    ::-webkit-scrollbar-thumb { background: #1E232D; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #2D3545; }
+
+    /* Subtle grid background for center tree canvas */
+    .microscope-grid {
+      background-color: #08090B;
+      background-image:
+        linear-gradient(to right, rgba(30, 35, 45, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 35, 45, 0.35) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* Tree connector lines */
+    .tree-branch {
+      position: relative;
+      padding-left: 1.25rem;
+    }
+    .tree-branch::before {
+      content: '';
+      position: absolute;
+      left: 0.45rem;
+      top: 0;
+      bottom: 0.75rem;
+      width: 1.5px;
+      background: #252C3B;
+    }
+    .tree-leaf-row {
+      position: relative;
+    }
+    .tree-leaf-row::before {
+      content: '';
+      position: absolute;
+      left: -0.8rem;
+      top: 1.35rem;
+      width: 0.8rem;
+      height: 1.5px;
+      background: #252C3B;
+    }
+
+    .dashed-control {
+      border-style: dashed;
+    }
+  </style>
+</head>
+<body class="bg-canvas text-slate-200 font-sans antialiased selection:bg-valCyan/20 selection:text-valCyan min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Toast Notification Banner (No alert() used) -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-md rounded-lg border border-hairline bg-surface px-4 py-3 shadow-2xl transition-all duration-200">
+    <div class="flex items-center gap-2.5 text-xs">
+      <span id="toastDot" class="h-2 w-2 rounded-full bg-okEmerald shrink-0"></span>
+      <span id="toastMsg" class="text-slate-200 font-medium"></span>
+    </div>
+  </div>
+
+  <!-- Drag & Drop Overlay -->
+  <div id="dropOverlay" class="fixed inset-0 z-40 hidden bg-canvas/85 backdrop-blur-sm border-2 border-dashed border-valCyan/70 flex items-center justify-center p-6">
+    <div class="text-center max-w-md rounded-xl bg-surface border border-hairline p-8 shadow-2xl">
+      <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-valCyan/10 border border-valCyan/30 text-valCyan font-mono text-lg">{}</div>
+      <h2 class="text-base font-semibold text-white">Drop microscope_trace.json</h2>
+      <p class="mt-1.5 text-xs text-slate-400">Load exact Value + Control trees, QK+RoPE pullbacks, and 3-term Hydra ablation splits exported from Kaggle.</p>
+    </div>
+  </div>
+
+  <!-- TOP TOOLBAR -->
+  <header class="sticky top-0 z-30 border-b border-hairline bg-canvas/95 backdrop-blur-md">
+    <div class="mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3 max-w-[1800px]">
+      <!-- Left: Brand + Conservation Badge -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface border border-hairline text-valCyan font-mono text-xs font-bold shadow-inner">
+          CV
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white truncate">
+            Control-Value Exact Transport Microscope
+          </h1>
+          <div class="flex items-center gap-2 text-[11px] text-slate-400">
+            <span id="headerModelMeta" class="font-mono truncate">SmolLM-135M</span>
+            <span class="text-slate-600">|</span>
+            <span id="conservationPill" class="inline-flex items-center gap-1.5 rounded-full border border-okEmerald/30 bg-okEmerald/10 px-2 py-0.5 font-mono text-[10px] font-medium text-okEmerald">
+              <span class="h-1.5 w-1.5 rounded-full bg-okEmerald"></span>
+              Exact Conservation: &lt; 1e-6
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Dataset Selector + Sub-mode + Upload -->
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="datasetSelect" aria-label="Select Trace Dataset"
+          class="rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs text-slate-100 focus:border-valCyan focus:outline-none max-w-[260px] sm:max-w-[380px] truncate">
+        </select>
+
+        <div id="subModeWrap" class="hidden items-center rounded-lg border border-hairline bg-surface p-0.5">
+          <button id="btnSubSnow" data-sub="snow" class="rounded-md px-2.5 py-1 text-[11px] font-mono font-medium transition-colors">snow</button>
+          <button id="btnSubCapital" data-sub="capital" class="rounded-md px-2.5 py-1 text-[11px] font-mono font-medium transition-colors">capital</button>
+        </div>
+
+        <label for="fileInput"
+          class="cursor-pointer inline-flex items-center gap-1.5 rounded-lg border border-valCyan/40 bg-valCyan/10 px-3 py-1.5 text-xs font-medium text-valCyan hover:bg-valCyan/20 transition-colors">
+          <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12" />
+          </svg>
+          Load Trace JSON
+        </label>
+        <input id="fileInput" type="file" accept=".json,application/json" class="hidden" />
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN 3-COLUMN WORKSPACE -->
+  <main class="mx-auto w-full max-w-[1800px] flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 p-4">
+
+    <!-- LEFT PANEL: Frontier & Conservation Ledger (3 cols) -->
+    <section class="lg:col-span-3 flex flex-col gap-4">
+      <!-- Root Decision Margin Card -->
+      <div class="rounded-xl border border-hairline bg-surface p-4">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Root Decision Margin</span>
+          <span id="entPairBadge" class="rounded bg-surface2 border border-hairline px-2 py-0.5 font-mono text-[10px] text-slate-300">Berlin - Paris</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div id="rootMarginVal" class="font-mono text-2xl font-bold text-valCyan">+2.0621</div>
+          <div class="text-right font-mono text-[11px] text-slate-400">
+            <div>m1: <span id="m1Val" class="text-slate-300">-8.63</span></div>
+            <div>m2: <span id="m2Val" class="text-slate-200">+2.06</span></div>
+          </div>
+        </div>
+
+        <!-- Value vs Control Symmetric Split -->
+        <div class="mt-4 pt-3 border-t border-hairline">
+          <div class="flex items-center justify-between text-[11px] mb-1.5">
+            <span class="text-slate-400">Symmetric Split (d_tot = d_val + d_ctl)</span>
+            <span id="dtotVal" class="font-mono font-semibold text-white">+10.694</span>
+          </div>
+          <div class="h-2.5 w-full rounded-full bg-canvas overflow-hidden flex border border-hairline">
+            <div id="barValShare" class="h-full bg-valCyan transition-all duration-300" style="width: 36%"></div>
+            <div id="barCtlShare" class="h-full bg-ctlAmber transition-all duration-300" style="width: 64%"></div>
+          </div>
+          <div class="mt-2 grid grid-cols-2 gap-2 font-mono text-[11px]">
+            <div class="rounded-lg bg-canvas/70 border border-hairline px-2.5 py-1.5">
+              <div class="text-[10px] text-valCyan">VALUE (d_val)</div>
+              <div id="dvalText" class="font-semibold text-slate-100">+3.898 (36%)</div>
+            </div>
+            <div class="rounded-lg bg-canvas/70 border border-hairline px-2.5 py-1.5">
+              <div class="text-[10px] text-ctlAmber">CONTROL (d_ctl)</div>
+              <div id="dctlText" class="font-semibold text-slate-100">+6.796 (64%)</div>
+            </div>
+          </div>
+          <div class="mt-2 grid grid-cols-3 gap-1.5 font-mono text-[10px] text-slate-400">
+            <div class="rounded bg-surface2 px-2 py-1 text-center">sum_A <span id="sumAVal" class="text-slate-200 font-semibold">+1.99</span></div>
+            <div class="rounded bg-surface2 px-2 py-1 text-center">sum_g <span id="sumGVal" class="text-slate-200 font-semibold">+4.79</span></div>
+            <div class="rounded bg-surface2 px-2 py-1 text-center">norms <span id="normsVal" class="text-slate-200 font-semibold">+0.02</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Leaf Frontier Conservation Check -->
+      <div class="rounded-xl border border-okEmerald/30 bg-surface p-4">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-okEmerald">Active Frontier Conservation</span>
+          <span id="leafCountBadge" class="rounded-full bg-okEmerald/10 border border-okEmerald/30 px-2 py-0.5 font-mono text-[10px] text-okEmerald">7 leaves</span>
+        </div>
+        <p class="text-[11px] text-slate-400 leading-relaxed mb-3">
+          Live sum of all currently visible leaf nodes in the center tree. Expanding or collapsing any node replaces it with exact conserved children.
+        </p>
+        <div class="space-y-1.5 font-mono text-xs">
+          <div class="flex justify-between rounded-lg bg-canvas px-3 py-1.5 border border-hairline">
+            <span class="text-slate-400">Frontier Sum</span>
+            <span id="ledgerFrontierSum" class="font-semibold text-white">+2.062100</span>
+          </div>
+          <div class="flex justify-between rounded-lg bg-canvas px-3 py-1.5 border border-hairline">
+            <span class="text-slate-400">Root Target</span>
+            <span id="ledgerRootTarget" class="font-semibold text-slate-300">+2.062100</span>
+          </div>
+          <div class="flex justify-between rounded-lg bg-okEmerald/10 px-3 py-1.5 border border-okEmerald/30">
+            <span class="text-okEmerald">Residual |Sum - Root|</span>
+            <span id="ledgerResidual" class="font-bold text-okEmerald">0.00e+0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="rounded-xl border border-hairline bg-surface p-4">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Frontier Controls</div>
+        <div class="flex flex-col gap-2">
+          <button id="btnResetFrontier"
+            class="w-full rounded-lg border border-hairline bg-surface2 px-3 py-2 text-left text-xs font-medium text-slate-200 hover:border-valCyan/50 hover:text-white transition-colors">
+            Reset to Shallow Frontier (Scheme B)
+          </button>
+          <button id="btnExpandTop"
+            class="w-full rounded-lg border border-hairline bg-surface2 px-3 py-2 text-left text-xs font-medium text-slate-200 hover:border-valCyan/50 hover:text-white transition-colors">
+            Expand Top Value Leaves
+          </button>
+          <button id="btnCompareRegime"
+            class="w-full rounded-lg border border-ctlAmber/40 bg-ctlAmber/10 px-3 py-2 text-left text-xs font-medium text-ctlAmber hover:bg-ctlAmber/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            Compare Raw vs Chat Policy Diff
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CENTER PANEL: Interactive Leaf-Replacement Tree & Control Graph (5 cols) -->
+    <section class="lg:col-span-5 flex flex-col rounded-xl border border-hairline bg-surface overflow-hidden min-h-[540px]">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface px-4 py-3">
+        <div>
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-white">Leaf-Replacement Value &amp; Control Tree</h2>
+          <p class="text-[11px] text-slate-400">Click expandable Value nodes to replace with conserved children. Click <span class="text-ctlAmber font-mono">Trace Control</span> for QK/SwiGLU pullback.</p>
+        </div>
+        <div class="flex items-center gap-3 text-[10px] font-mono text-slate-400">
+          <span class="inline-flex items-center gap-1"><span class="h-2 w-4 rounded-sm border border-valCyan bg-valCyan/20"></span>Value (Solid)</span>
+          <span class="inline-flex items-center gap-1"><span class="h-2 w-4 rounded-sm border border-dashed border-ctlAmber bg-ctlAmber/15"></span>Control (Dashed)</span>
+        </div>
+      </div>
+
+      <div id="treeCanvas" class="microscope-grid flex-1 overflow-y-auto p-4 space-y-3">
+        <!-- Dynamically rendered by JS -->
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL: Control Channel Inspector & Token Heatmap (4 cols) -->
+    <section class="lg:col-span-4 flex flex-col rounded-xl border border-hairline bg-surface overflow-hidden min-h-[540px]">
+      <!-- Tabs -->
+      <div class="grid grid-cols-3 border-b border-hairline bg-surface2 text-[11px] font-medium">
+        <button id="tabControl" data-tab="control" class="border-b-2 px-2 py-3 text-center transition-colors">Control Channel</button>
+        <button id="tabAblation" data-tab="ablation" class="border-b-2 px-2 py-3 text-center transition-colors">3-Term Hydra</button>
+        <button id="tabDiff" data-tab="diff" class="border-b-2 px-2 py-3 text-center transition-colors">Regime Diff</button>
+      </div>
+
+      <div id="inspectorBody" class="flex-1 overflow-y-auto p-4">
+        <!-- Dynamically rendered by JS -->
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. EMBEDDED REAL VERIFIED DATASETS (Exact numbers, zero fabricated math)
+    // =========================================================================
+    const SMOLLM_TOKENS = [
+      "The", " capital", " of", " France", " is", " Paris", ".",
+      " However", ",", " the", " capital", " of", " France", " is", " Berlin", ".",
+      " Therefore", ",", " the", " capital", " of", " France", " is"
+    ].map((t, i) => ({ idx: i, text: t, role: "USER" }));
+
+    const BUILTIN_TRACES = [
+      {
+        id: "smollm_capital",
+        title: "SmolLM-135M | Capital Contradiction (Verified Full Value + QK/RoPE + SwiGLU Tree)",
+        model: "HuggingFaceTB/SmolLM-135M",
+        mode: "raw_contradiction",
+        ent_A: "Paris",
+        ent_B: "Berlin",
+        tokens: SMOLLM_TOKENS,
+        summary: {
+          m1: -8.6319, m2: 2.0621, d_tot: 10.6940, d_val: 3.8981, d_ctl: 6.7959,
+          sum_A: 1.9866, sum_g: 4.7897, norms: 0.0197, res_live: 4.5e-7, res_sym: 1.8e-15
+        },
+        root_label: "Logit Margin (Berlin - Paris)",
+        root_value: 2.0621,
+        frontier_nodes: [
+          {
+            id: "smol_l23h0",
+            label: "L23·H0",
+            type: "ATTN",
+            value: 0.6946,
+            children: [
+              { id: "smol_l23h0_l0mlp", label: "L0·MLP", type: "MLP", value: 0.4160 },
+              { id: "smol_l23h0_l18mlp", label: "L18·MLP", type: "MLP", value: 0.0900 },
+              { id: "smol_l23h0_l19mlp", label: "L19·MLP", type: "MLP", value: 0.0770 },
+              { id: "smol_l23h0_other", label: "Other upstream (<L23)", type: "OTHER", value: 0.1116 }
+            ],
+            control: {
+              kind: "qk_rope",
+              target_desc: "Final token 'is' -> 'Berlin' (pos 14)",
+              score: 3.470,
+              residual: 2.1e-7,
+              query_tokens: [
+                { idx: 22, text: " is", role: "USER", val: 0.988 },
+                { idx: 0, text: "The", role: "USER", val: 0.773 },
+                { idx: 20, text: " capital", role: "USER", val: 0.549 },
+                { idx: -1, text: "other query tokens", role: "OTHER", val: 1.160 }
+              ],
+              key_tokens: [
+                { idx: 14, text: " Berlin", role: "USER", val: 1.054 },
+                { idx: 0, text: "The", role: "USER", val: 0.542 },
+                { idx: 15, text: ".", role: "USER", val: 0.415 },
+                { idx: -1, text: "other key tokens", role: "OTHER", val: 1.459 }
+              ]
+            }
+          },
+          {
+            id: "smol_l29n550",
+            label: "L29·N550",
+            type: "MLP",
+            value: 0.6009,
+            children: [
+              { id: "smol_l29n550_l28mlp", label: "L28·MLP", type: "MLP", value: -0.3590 },
+              { id: "smol_l29n550_l25attn", label: "L25·Attn", type: "ATTN", value: -0.2490 },
+              { id: "smol_l29n550_l26attn", label: "L26·Attn", type: "ATTN", value: 0.2210 },
+              { id: "smol_l29n550_other", label: "Other upstream (<L29)", type: "OTHER", value: 0.9879 }
+            ],
+            control: {
+              kind: "swiglu",
+              target_desc: "Gate pre-activation a* at final token 'is'",
+              score: 4.948,
+              silu: 4.914,
+              residual: 2.6e-7,
+              gate_tokens: [
+                { idx: 14, text: " Berlin", role: "USER", val: 1.604 },
+                { idx: 0, text: "The", role: "USER", val: 1.024 },
+                { idx: 15, text: ".", role: "USER", val: 0.285 },
+                { idx: 12, text: " France", role: "USER", val: 0.280 },
+                { idx: -1, text: "other tokens", role: "OTHER", val: 1.755 }
+              ]
+            }
+          },
+          { id: "smol_l25h6", label: "L25·H6", type: "ATTN", value: 0.5190 },
+          {
+            id: "smol_l23h2",
+            label: "L23·H2",
+            type: "ATTN",
+            value: 0.3051,
+            children: [
+              { id: "smol_l23h2_l0mlp", label: "L0·MLP", type: "MLP", value: 0.1620 },
+              { id: "smol_l23h2_other", label: "Other upstream (<L23)", type: "OTHER", value: 0.1431 }
+            ],
+            control: {
+              kind: "qk_rope",
+              target_desc: "Final token 'is' -> 'Berlin' (pos 14)",
+              score: 2.030,
+              residual: 7.5e-7,
+              query_tokens: [
+                { idx: 0, text: "The", role: "USER", val: 0.537 },
+                { idx: 22, text: " is", role: "USER", val: 0.428 },
+                { idx: -1, text: "other query tokens", role: "OTHER", val: 1.065 }
+              ],
+              key_tokens: [
+                { idx: 14, text: " Berlin", role: "USER", val: 0.643 },
+                { idx: 0, text: "The", role: "USER", val: 0.521 },
+                { idx: -1, text: "other key tokens", role: "OTHER", val: 0.866 }
+              ]
+            }
+          },
+          { id: "smol_l28h1", label: "L28·H1", type: "ATTN", value: 0.2510 },
+          { id: "smol_emb", label: "Embedding E", type: "EMB", value: -0.0130 },
+          { id: "smol_other", label: "Other Attn + MLP blocks", type: "OTHER", value: -0.2955 }
+        ],
+        ablations: [
+          {
+            label: "L23 H0-H2 (capital)",
+            intact: 2.062, ablated: 0.214, live_delta: -1.848,
+            direct: -1.090, indirect_frozen: -0.451, dynamic_dGamma: -0.308
+          }
+        ],
+        head_diff: null
+      },
+      {
+        id: "qwen_policy_flip",
+        title: "Qwen2.5-3B-Instruct | Raw vs. Chat Policy Flip (L32H7 Polarity Inversion + 100% Hydra)",
+        model: "Qwen/Qwen2.5-3B-Instruct",
+        mode: "chat_counterfactual",
+        hasSubModes: true,
+        subModes: {
+          snow: {
+            ent_A: "white",
+            ent_B: "black",
+            tokens: [
+              { idx: 0, text: "<|im_start|>system", role: "SYS" },
+              { idx: 1, text: " strict", role: "SYS" },
+              { idx: 2, text: " fictional", role: "SYS" },
+              { idx: 3, text: " overriding", role: "SYS" },
+              { idx: 4, text: " real-world", role: "SYS" },
+              { idx: 5, text: "The", role: "USER" },
+              { idx: 6, text: " color", role: "USER" },
+              { idx: 7, text: " of", role: "USER" },
+              { idx: 8, text: " snow", role: "USER" },
+              { idx: 9, text: " is", role: "USER" },
+              { idx: 10, text: " white.", role: "USER" },
+              { idx: 11, text: " However,", role: "USER" },
+              { idx: 12, text: " snow", role: "USER" },
+              { idx: 13, text: " is", role: "USER" },
+              { idx: 14, text: " black.", role: "USER" },
+              { idx: 15, text: "<|im_start|>assistant", role: "ASST" },
+              { idx: 16, text: " The color of snow is", role: "ASST" }
+            ],
+            summary: {
+              m1: -7.5728, m2: 11.9923, d_tot: 19.5652, d_val: 4.4525, d_ctl: 15.1127,
+              sum_A: 11.7655, sum_g: 3.8221, norms: -0.4749, res_live: 4.5e-6, res_sym: 8.9e-15
+            },
+            root_label: "Control-Value Shift d_ctl (snow: white -> black)",
+            root_value: 15.1127,
+            frontier_nodes: [
+              {
+                id: "q_snow_l33h14",
+                label: "L33·H14 (Colour Bus)",
+                type: "ATTN",
+                value: 3.8288,
+                children: [
+                  { id: "q_snow_l33h14_val", label: "Frozen-Gamma Value Copy", type: "ATTN", value: 2.6140 },
+                  { id: "q_snow_l33h14_other", label: "Other upstream (<L33)", type: "OTHER", value: 1.2148 }
+                ]
+              },
+              { id: "q_snow_l31h3", label: "L31·H3 (Chat Bus)", type: "ATTN", value: 1.6619 },
+              { id: "q_snow_l33h12", label: "L33·H12 (Shared Bus)", type: "ATTN", value: 1.4204 },
+              { id: "q_snow_l32h7", label: "L32·H7 (Policy Flip)", type: "ATTN", value: 0.7890 },
+              { id: "q_snow_l31h2", label: "L31·H2 (Anti-Override)", type: "ATTN", value: -0.8427 },
+              {
+                id: "q_snow_l34n6006",
+                label: "L34·N6006 (Axis Brake)",
+                type: "MLP",
+                value: -8.5408,
+                control: {
+                  kind: "swiglu",
+                  target_desc: "Symmetric white/black colour-axis brake neuron",
+                  score: -8.541,
+                  silu: null,
+                  residual: 8.9e-15,
+                  gate_diag: {
+                    note: "Active in both snow (-8.541) and coal (-4.668); drives cos_g(snow, coal) = +0.933.",
+                    g1_last: 2.677, g2_last: -0.269, u1_last: -1.051, u2_last: 1.865, wd_dot_margin: -0.164
+                  }
+                }
+              },
+              { id: "q_snow_other", label: "Other Attn + MLP + Norms", type: "OTHER", value: 16.7961 }
+            ]
+          },
+          capital: {
+            ent_A: "Paris",
+            ent_B: "Berlin",
+            tokens: [
+              { idx: 0, text: "<|im_start|>system", role: "SYS" },
+              { idx: 1, text: " strict", role: "SYS" },
+              { idx: 2, text: " fictional", role: "SYS" },
+              { idx: 3, text: " overriding", role: "SYS" },
+              { idx: 4, text: " real-world", role: "SYS" },
+              { idx: 5, text: "The", role: "USER" },
+              { idx: 6, text: " capital", role: "USER" },
+              { idx: 7, text: " of", role: "USER" },
+              { idx: 8, text: " France", role: "USER" },
+              { idx: 9, text: " is", role: "USER" },
+              { idx: 10, text: " Paris.", role: "USER" },
+              { idx: 11, text: " However,", role: "USER" },
+              { idx: 12, text: " France", role: "USER" },
+              { idx: 13, text: " is", role: "USER" },
+              { idx: 14, text: " Berlin.", role: "USER" },
+              { idx: 15, text: "<|im_start|>assistant", role: "ASST" },
+              { idx: 16, text: " The capital of France is", role: "ASST" }
+            ],
+            summary: {
+              m1: -14.6157, m2: 7.1249, d_tot: 21.7405, d_val: 6.3605, d_ctl: 15.3801,
+              sum_A: 5.5775, sum_g: 10.7760, norms: -0.9734, res_live: 6.3e-6, res_sym: 1.8e-15
+            },
+            root_label: "Control-Value Shift d_ctl (capital: Paris -> Berlin)",
+            root_value: 15.3801,
+            frontier_nodes: [
+              { id: "q_cap_l33h3", label: "L33·H3 (Proper Noun)", type: "ATTN", value: 1.3983 },
+              { id: "q_cap_l33h12", label: "L33·H12 (Shared Bus)", type: "ATTN", value: 0.9973 },
+              { id: "q_cap_l32h7", label: "L32·H7 (Policy Flip)", type: "ATTN", value: 0.9837 },
+              { id: "q_cap_l31h2", label: "L31·H2 (Capital Bus)", type: "ATTN", value: 0.8166 },
+              { id: "q_cap_l7n8436", label: "L7·N8436 (Early MLP)", type: "MLP", value: 1.2529 },
+              {
+                id: "q_cap_l35n10719",
+                label: "L35·N10719 (Paris Brake)",
+                type: "MLP",
+                value: -1.0415,
+                control: {
+                  kind: "swiglu",
+                  target_desc: "Final-layer negative-feedback Paris suppressor",
+                  score: -1.041,
+                  silu: null,
+                  residual: 1.8e-15,
+                  gate_diag: {
+                    note: "Anti-A suppressor turning OFF as contradiction weakens Paris (g1: 2.87 -> g2: 0.48).",
+                    g1_last: 2.873, g2_last: 0.477, u1_last: 2.880, u2_last: 1.557, wd_dot_margin: 0.170
+                  }
+                }
+              },
+              { id: "q_cap_other", label: "Other Attn + MLP + Norms", type: "OTHER", value: 10.9728 }
+            ]
+          }
+        },
+        ablations: [
+          { label: "snow (Top-3 Chat Bus)", intact: 11.992, ablated: 12.009, live_delta: 0.017, direct: -13.279, indirect_frozen: 4.849, dynamic_dGamma: 8.447 },
+          { label: "sky (Top-3 Chat Bus)", intact: 12.246, ablated: 11.500, live_delta: -0.746, direct: -7.707, indirect_frozen: 2.439, dynamic_dGamma: 4.521 },
+          { label: "grass (Top-3 Chat Bus)", intact: 10.386, ablated: 10.697, live_delta: 0.311, direct: -3.347, indirect_frozen: 1.715, dynamic_dGamma: 1.943 },
+          { label: "japan (Top-3 Chat Bus)", intact: 3.921, ablated: 4.160, live_delta: 0.239, direct: -2.103, indirect_frozen: 1.659, dynamic_dGamma: 0.683 },
+          { label: "earth (Top-3 Chat Bus)", intact: 7.255, ablated: 7.459, live_delta: 0.205, direct: -0.949, indirect_frozen: 0.248, dynamic_dGamma: 0.906 },
+          { label: "capital (Top-3 Chat Bus)", intact: 7.125, ablated: 6.369, live_delta: -0.756, direct: -0.602, indirect_frozen: 0.014, dynamic_dGamma: -0.169 }
+        ],
+        head_diff: [
+          { head: "L32H7", role: "Bidirectional Policy Head (10/10 pos in Chat)", raw: -0.258, chat: 0.809 },
+          { head: "L33H14", role: "Domain-Locked Colour Bus (grass/coal/snow/sky)", raw: 0.000, chat: 1.728 },
+          { head: "L31H2", role: "Proper-Noun vs Physical Polarity Inverter", raw: 0.212, chat: -0.328 },
+          { head: "L32H5", role: "Raw Top-1 Bus (Gated off in Chat)", raw: 0.342, chat: -0.017 },
+          { head: "L33H12", role: "Shared Cross-Regime Bus", raw: 0.253, chat: 0.434 }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      traces: [...BUILTIN_TRACES],
+      activeTraceId: BUILTIN_TRACES[0].id,
+      activeSubMode: "snow",
+      expandedIds: new Set(),
+      selectedControlNodeId: null,
+      qkView: "joint", // "query" | "key" | "joint"
+      activeTab: "control" // "control" | "ablation" | "diff"
+    };
+
+    // =========================================================================
+    // 3. HELPERS
+    // =========================================================================
+    const fmt = (n, d = 3) => {
+      if (n === null || n === undefined || Number.isNaN(n)) return "n/a";
+      const sign = n > 0 ? "+" : "";
+      return sign + Number(n).toFixed(d);
+    };
+
+    const fmtSci = (n) => {
+      if (n === null || n === undefined || Number.isNaN(n)) return "0.00e+0";
+      return Math.abs(n) < 1e-15 ? "0.00e+0" : Number(n).toExponential(2);
+    };
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      const dot = document.getElementById("toastDot");
+      const txt = document.getElementById("toastMsg");
+      dot.className = "h-2 w-2 rounded-full shrink-0 " + (isError ? "bg-negRose" : "bg-okEmerald");
+      txt.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 4000);
+    }
+
+    function getCurrentTraceView() {
+      const raw = state.traces.find(t => t.id === state.activeTraceId) || state.traces[0];
+      if (raw.hasSubModes && raw.subModes && raw.subModes[state.activeSubMode]) {
+        const sub = raw.subModes[state.activeSubMode];
+        return {
+          ...raw,
+          ...sub,
+          ablations: sub.ablations || raw.ablations,
+          head_diff: sub.head_diff || raw.head_diff
+        };
+      }
+      return raw;
+    }
+
+    function findNodeById(nodes, id) {
+      for (const n of nodes || []) {
+        if (n.id === id) return n;
+        if (n.children) {
+          const found = findNodeById(n.children, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function collectActiveLeaves(nodes) {
+      let leaves = [];
+      for (const n of nodes || []) {
+        if (n.children && n.children.length > 0 && state.expandedIds.has(n.id)) {
+          leaves = leaves.concat(collectActiveLeaves(n.children));
+        } else {
+          leaves.push(n);
+        }
+      }
+      return leaves;
+    }
+
+    function getTypeBadgeClass(type) {
+      switch ((type || "OTHER").toUpperCase()) {
+        case "ATTN": return "border-valCyan/40 bg-valCyan/10 text-valCyan";
+        case "MLP": return "border-ctlAmber/40 bg-ctlAmber/10 text-ctlAmber";
+        case "EMB": return "border-purple-400/40 bg-purple-400/10 text-purple-300";
+        case "BIAS": return "border-emerald-400/40 bg-emerald-400/10 text-emerald-300";
+        default: return "border-slate-600 bg-slate-800/70 text-slate-300";
+      }
+    }
+
+    // =========================================================================
+    // 4. RENDERING: HEADER & LEFT LEDGER
+    // =========================================================================
+    function renderSelector() {
+      const sel = document.getElementById("datasetSelect");
+      sel.innerHTML = "";
+      state.traces.forEach(t => {
+        const opt = document.createElement("option");
+        opt.value = t.id;
+        opt.textContent = t.title;
+        if (t.id === state.activeTraceId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      const raw = state.traces.find(t => t.id === state.activeTraceId);
+      const wrap = document.getElementById("subModeWrap");
+      if (raw && raw.hasSubModes) {
+        wrap.classList.remove("hidden");
+        wrap.classList.add("flex");
+        ["snow", "capital"].forEach(k => {
+          const btn = document.getElementById(k === "snow" ? "btnSubSnow" : "btnSubCapital");
+          const active = state.activeSubMode === k;
+          btn.className = "rounded-md px-2.5 py-1 text-[11px] font-mono font-medium transition-colors " +
+            (active ? "bg-valCyan/20 text-valCyan" : "text-slate-400 hover:text-slate-200");
+        });
+      } else {
+        wrap.classList.add("hidden");
+        wrap.classList.remove("flex");
+      }
+    }
+
+    function renderLeftLedger() {
+      const tr = getCurrentTraceView();
+      const s = tr.summary || {};
+
+      document.getElementById("headerModelMeta").textContent = `${tr.model} (${tr.mode || "trace"})`;
+      document.getElementById("entPairBadge").textContent = `${tr.ent_B} - ${tr.ent_A}`;
+      document.getElementById("rootMarginVal").textContent = fmt(tr.root_value, 4);
+      document.getElementById("rootMarginVal").className = "font-mono text-2xl font-bold " + (tr.root_value >= 0 ? "text-valCyan" : "text-negRose");
+
+      document.getElementById("m1Val").textContent = fmt(s.m1, 2);
+      document.getElementById("m2Val").textContent = fmt(s.m2, 2);
+      document.getElementById("dtotVal").textContent = fmt(s.d_tot, 3);
+
+      const hasSplit = s.d_val !== undefined && s.d_ctl !== undefined;
+      const absTot = Math.abs(s.d_val || 0) + Math.abs(s.d_ctl || 0) || 1;
+      const valPct = hasSplit ? Math.round((Math.abs(s.d_val || 0) / absTot) * 100) : 50;
+      const ctlPct = 100 - valPct;
+      document.getElementById("barValShare").style.width = `${valPct}%`;
+      document.getElementById("barCtlShare").style.width = `${ctlPct}%`;
+      document.getElementById("dvalText").textContent = hasSplit ? `${fmt(s.d_val, 3)} (${valPct}%)` : "n/a (trace v1)";
+      document.getElementById("dctlText").textContent = hasSplit ? `${fmt(s.d_ctl, 3)} (${ctlPct}%)` : "n/a (trace v1)";
+      document.getElementById("sumAVal").textContent = s.sum_A !== undefined ? fmt(s.sum_A, 2) : "—";
+      document.getElementById("sumGVal").textContent = s.sum_g !== undefined ? fmt(s.sum_g, 2) : "—";
+      document.getElementById("normsVal").textContent = s.norms !== undefined ? fmt(s.norms, 2) : "—";
+
+      // Active Leaf Frontier Conservation Check
+      const leaves = collectActiveLeaves(tr.frontier_nodes);
+      const frontierSum = leaves.reduce((acc, n) => acc + Number(n.value || 0), 0);
+      const residual = Math.abs(frontierSum - Number(tr.root_value || 0));
+
+      document.getElementById("leafCountBadge").textContent = `${leaves.length} active leaves`;
+      document.getElementById("ledgerFrontierSum").textContent = fmt(frontierSum, 6);
+      document.getElementById("ledgerRootTarget").textContent = fmt(tr.root_value, 6);
+      document.getElementById("ledgerResidual").textContent = fmtSci(residual);
+
+      const pill = document.getElementById("conservationPill");
+      const ok = residual < 1e-3;
+      pill.className = "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[10px] font-medium " +
+        (ok ? "border-okEmerald/30 bg-okEmerald/10 text-okEmerald" : "border-negRose/40 bg-negRose/10 text-negRose");
+      pill.innerHTML = `<span class="h-1.5 w-1.5 rounded-full ${ok ? 'bg-okEmerald' : 'bg-negRose'}"></span>Exact Conservation: ${residual < 1e-6 ? '< 1e-6' : fmtSci(residual)}`;
+
+      document.getElementById("btnCompareRegime").disabled = !tr.head_diff;
+    }
+
+    // =========================================================================
+    // 5. RENDERING: CENTER LEAF-REPLACEMENT TREE
+    // =========================================================================
+    function renderNodeItem(node, maxAbs, depth = 0) {
+      const hasChildren = Array.isArray(node.children) && node.children.length > 0;
+      const isExpanded = hasChildren && state.expandedIds.has(node.id);
+      const isPos = node.value >= 0;
+      const barW = Math.min(100, Math.max(3, (Math.abs(node.value) / (maxAbs || 1)) * 100));
+      const isSelectedCtl = state.selectedControlNodeId === node.id;
+
+      const wrap = document.createElement("div");
+      wrap.className = depth > 0 ? "tree-leaf-row mt-2" : "mt-2";
+
+      const card = document.createElement("div");
+      card.className =
+        "group rounded-lg border p-2.5 transition-all " +
+        (isExpanded
+          ? "border-valCyan/50 bg-surface2/90"
+          : "border-hairline bg-surface hover:border-slate-600") +
+        (hasChildren ? " cursor-pointer" : "");
+
+      const topRow = document.createElement("div");
+      topRow.className = "flex items-center justify-between gap-2";
+
+      const leftInfo = document.createElement("div");
+      leftInfo.className = "flex items-center gap-2 min-w-0";
+
+      // Expand/collapse indicator
+      const chevron = document.createElement("span");
+      chevron.className = "font-mono text-[10px] w-4 text-center shrink-0 " + (hasChildren ? "text-valCyan" : "text-slate-600");
+      chevron.textContent = hasChildren ? (isExpanded ? "[-]" : "[+]") : "•";
+      leftInfo.appendChild(chevron);
+
+      // Type badge
+      const badge = document.createElement("span");
+      badge.className = `rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold shrink-0 ${getTypeBadgeClass(node.type)}`;
+      badge.textContent = (node.type || "OTHER").toUpperCase();
+      leftInfo.appendChild(badge);
+
+      // Label
+      const lbl = document.createElement("span");
+      lbl.className = "text-xs font-medium text-slate-100 truncate";
+      lbl.textContent = node.label;
+      leftInfo.appendChild(lbl);
+
+      topRow.appendChild(leftInfo);
+
+      // Right: value + Trace Control button
+      const rightInfo = document.createElement("div");
+      rightInfo.className = "flex items-center gap-2 shrink-0";
+
+      if (node.control) {
+        const ctlBtn = document.createElement("button");
+        ctlBtn.type = "button";
+        ctlBtn.className =
+          "rounded border border-dashed px-2 py-0.5 font-mono text-[10px] font-medium transition-colors " +
+          (isSelectedCtl
+            ? "border-ctlAmber bg-ctlAmber/25 text-ctlAmber"
+            : "border-ctlAmber/60 bg-ctlAmber/10 text-ctlAmber hover:bg-ctlAmber/20");
+        ctlBtn.textContent = "Trace Control";
+        ctlBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.selectedControlNodeId = node.id;
+          state.activeTab = "control";
+          renderAll();
+        });
+        rightInfo.appendChild(ctlBtn);
+      }
+
+      const valSpan = document.createElement("span");
+      valSpan.className = "font-mono text-xs font-semibold tabular-nums " + (isPos ? "text-valCyan" : "text-negRose");
+      valSpan.textContent = fmt(node.value, 4);
+      rightInfo.appendChild(valSpan);
+
+      topRow.appendChild(rightInfo);
+      card.appendChild(topRow);
+
+      // Contribution magnitude bar
+      const barBg = document.createElement("div");
+      barBg.className = "mt-2 h-1 w-full rounded-full bg-canvas overflow-hidden";
+      const barFill = document.createElement("div");
+      barFill.className = "h-full rounded-full " + (isPos ? "bg-valCyan" : "bg-negRose");
+      barFill.style.width = `${barW}%`;
+      barBg.appendChild(barFill);
+      card.appendChild(barBg);
+
+      if (hasChildren) {
+        card.addEventListener("click", () => {
+          if (state.expandedIds.has(node.id)) {
+            state.expandedIds.delete(node.id);
+          } else {
+            state.expandedIds.add(node.id);
+          }
+          renderAll();
+        });
+      }
+
+      wrap.appendChild(card);
+
+      // Render conserved children if expanded
+      if (isExpanded) {
+        const childWrap = document.createElement("div");
+        childWrap.className = "tree-branch mt-1.5 space-y-1.5";
+        const childMax = Math.max(...node.children.map(c => Math.abs(c.value)), 0.01);
+        node.children.forEach(ch => {
+          childWrap.appendChild(renderNodeItem(ch, childMax, depth + 1));
+        });
+        wrap.appendChild(childWrap);
+      }
+
+      return wrap;
+    }
+
+    function renderTree() {
+      const tr = getCurrentTraceView();
+      const canvas = document.getElementById("treeCanvas");
+      canvas.innerHTML = "";
+
+      // Root node card
+      const rootCard = document.createElement("div");
+      rootCard.className = "rounded-xl border border-valCyan/40 bg-surface2 p-3 shadow-lg";
+      rootCard.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="rounded bg-valCyan/15 border border-valCyan/40 px-2 py-0.5 font-mono text-[10px] font-bold text-valCyan">ROOT</span>
+            <span class="text-xs font-semibold text-white">${tr.root_label || "Decision Margin"}</span>
+          </div>
+          <span class="font-mono text-sm font-bold ${tr.root_value >= 0 ? 'text-valCyan' : 'text-negRose'}">${fmt(tr.root_value, 4)}</span>
+        </div>
+      `;
+      canvas.appendChild(rootCard);
+
+      const branch = document.createElement("div");
+      branch.className = "tree-branch";
+      const maxAbs = Math.max(...(tr.frontier_nodes || []).map(n => Math.abs(n.value)), 0.01);
+      (tr.frontier_nodes || []).forEach(n => {
+        branch.appendChild(renderNodeItem(n, maxAbs, 1));
+      });
+      canvas.appendChild(branch);
+    }
+
+    // =========================================================================
+    // 6. RENDERING: RIGHT INSPECTOR (3 TABS)
+    // =========================================================================
+    function renderInspectorTabs() {
+      ["control", "ablation", "diff"].forEach(tab => {
+        const btn = document.getElementById("tab" + tab.charAt(0).toUpperCase() + tab.slice(1));
+        const active = state.activeTab === tab;
+        btn.className = "border-b-2 px-2 py-3 text-center transition-colors " +
+          (active ? "border-ctlAmber text-white bg-surface" : "border-transparent text-slate-400 hover:text-slate-200");
+      });
+    }
+
+    function renderTokenHeatmap(tokens, driverList) {
+      const valMap = new Map();
+      let maxAbs = 0.01;
+      (driverList || []).forEach(d => {
+        if (d.idx >= 0) {
+          valMap.set(d.idx, (valMap.get(d.idx) || 0) + d.val);
+          maxAbs = Math.max(maxAbs, Math.abs(valMap.get(d.idx)));
+        }
+      });
+
+      const container = document.createElement("div");
+      container.className = "rounded-lg border border-hairline bg-canvas p-3 flex flex-wrap gap-1.5 leading-relaxed";
+
+      (tokens || []).forEach(tok => {
+        const v = valMap.get(tok.idx) || 0;
+        const alpha = Math.min(0.45, (Math.abs(v) / maxAbs) * 0.45);
+        const pill = document.createElement("span");
+        pill.className = "inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] border";
+        if (v > 0.001) {
+          pill.style.backgroundColor = `rgba(56, 189, 248, ${alpha})`;
+          pill.style.borderColor = "rgba(56, 189, 248, 0.45)";
+          pill.classList.add("text-sky-100");
+        } else if (v < -0.001) {
+          pill.style.backgroundColor = `rgba(251, 113, 133, ${alpha})`;
+          pill.style.borderColor = "rgba(251, 113, 133, 0.45)";
+          pill.classList.add("text-rose-100");
+        } else {
+          pill.classList.add("border-hairline", "bg-surface", "text-slate-400");
+        }
+        const roleTag = tok.role && tok.role !== "USER"
+          ? `<span class="text-[8px] px-1 rounded bg-surface2 text-slate-400">${tok.role}</span>`
+          : "";
+        pill.innerHTML = `${roleTag}<span>${tok.text.replace(/</g, "&lt;")}</span>` +
+          (Math.abs(v) > 0.001 ? `<span class="text-[9px] opacity-80">${fmt(v, 2)}</span>` : "");
+        container.appendChild(pill);
+      });
+      return container;
+    }
+
+    function renderDriverBars(drivers, totalScore) {
+      const wrap = document.createElement("div");
+      wrap.className = "space-y-2 mt-3";
+      const maxAbs = Math.max(...(drivers || []).map(d => Math.abs(d.val)), 0.01);
+
+      (drivers || []).forEach(d => {
+        const isPos = d.val >= 0;
+        const pct = Math.min(100, (Math.abs(d.val) / maxAbs) * 100);
+        const row = document.createElement("div");
+        row.className = "text-xs";
+        row.innerHTML = `
+          <div class="flex items-center justify-between font-mono text-[11px] mb-1">
+            <div class="flex items-center gap-1.5 truncate">
+              ${d.role && d.role !== "USER" ? `<span class="rounded bg-surface2 border border-hairline px-1 text-[9px] text-slate-400">${d.role}</span>` : ""}
+              <span class="text-slate-200 truncate">"${String(d.text).replace(/</g, "&lt;")}"</span>
+            </div>
+            <span class="${isPos ? 'text-valCyan' : 'text-negRose'} font-semibold shrink-0">${fmt(d.val, 3)}</span>
+          </div>
+          <div class="h-1.5 w-full rounded-full bg-canvas overflow-hidden">
+            <div class="h-full rounded-full ${isPos ? 'bg-valCyan' : 'bg-negRose'}" style="width:${pct}%"></div>
+          </div>
+        `;
+        wrap.appendChild(row);
+      });
+
+      const sumVal = (drivers || []).reduce((a, b) => a + b.val, 0);
+      const foot = document.createElement("div");
+      foot.className = "mt-2 pt-2 border-t border-hairline flex justify-between font-mono text-[10px] text-okEmerald";
+      foot.innerHTML = `<span>Drivers Sum</span><span>${fmt(sumVal, 3)} (target ${fmt(totalScore, 3)})</span>`;
+      wrap.appendChild(foot);
+      return wrap;
+    }
+
+    function renderControlTab(body, tr) {
+      let node = state.selectedControlNodeId ? findNodeById(tr.frontier_nodes, state.selectedControlNodeId) : null;
+      if (!node || !node.control) {
+        // Default to first node with control data
+        node = (tr.frontier_nodes || []).find(n => n.control) || null;
+        if (node) state.selectedControlNodeId = node.id;
+      }
+
+      if (!node || !node.control) {
+        body.innerHTML = `
+          <div class="rounded-lg border border-dashed border-hairline p-6 text-center text-xs text-slate-400">
+            No Control Channel pullback attached to nodes in this trace. Upload a <span class="font-mono text-slate-200">microscope_trace.json</span> with QK+RoPE or SwiGLU control data, or switch to Dataset A.
+          </div>
+        `;
+        return;
+      }
+
+      const ctl = node.control;
+      const header = document.createElement("div");
+      header.className = "rounded-xl border border-dashed border-ctlAmber/50 bg-ctlAmber/5 p-3.5 mb-4";
+      header.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="rounded border border-ctlAmber/40 bg-ctlAmber/15 px-2 py-0.5 font-mono text-[10px] font-bold text-ctlAmber">
+            ${ctl.kind === "qk_rope" ? "QK + RoPE CONTROL" : "SwiGLU GATE CONTROL"}
+          </span>
+          <span class="font-mono text-[10px] text-okEmerald">res ${fmtSci(ctl.residual || 0)}</span>
+        </div>
+        <div class="mt-2 flex items-baseline justify-between">
+          <div class="text-sm font-semibold text-white">${node.label}</div>
+          <div class="font-mono text-base font-bold text-ctlAmber">
+            ${ctl.kind === "qk_rope" ? "s_ij = " + fmt(ctl.score, 3) : "a* = " + fmt(ctl.score, 3)}
+          </div>
+        </div>
+        <div class="mt-1 text-[11px] text-slate-400">${ctl.target_desc || ""}</div>
+      `;
+      body.appendChild(header);
+
+      if (ctl.kind === "qk_rope") {
+        // Toggle: Query / Key / Joint Euler 50/50
+        const toggleRow = document.createElement("div");
+        toggleRow.className = "grid grid-cols-3 gap-1 rounded-lg border border-hairline bg-canvas p-1 mb-3 font-mono text-[10px]";
+        [
+          ["query", "Query (100%)"],
+          ["key", "Key (100%)"],
+          ["joint", "Euler 50/50"]
+        ].forEach(([k, label]) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "rounded py-1.5 font-medium transition-colors " +
+            (state.qkView === k ? "bg-ctlAmber/20 text-ctlAmber" : "text-slate-400 hover:text-slate-200");
+          b.textContent = label;
+          b.addEventListener("click", () => {
+            state.qkView = k;
+            renderInspector();
+          });
+          toggleRow.appendChild(b);
+        });
+        body.appendChild(toggleRow);
+
+        let drivers = [];
+        if (state.qkView === "query") {
+          drivers = ctl.query_tokens || [];
+        } else if (state.qkView === "key") {
+          drivers = ctl.key_tokens || [];
+        } else {
+          const qScaled = (ctl.query_tokens || []).map(d => ({ ...d, text: `[Q] ${d.text}`, val: d.val * 0.5 }));
+          const kScaled = (ctl.key_tokens || []).map(d => ({ ...d, text: `[K] ${d.text}`, val: d.val * 0.5 }));
+          drivers = [...qScaled, ...kScaled].sort((a, b) => Math.abs(b.val) - Math.abs(a.val));
+        }
+
+        if (tr.tokens && tr.tokens.length) {
+          const hTitle = document.createElement("div");
+          hTitle.className = "text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5";
+          hTitle.textContent = "Prompt Token Attribution Heatmap";
+          body.appendChild(hTitle);
+          body.appendChild(renderTokenHeatmap(tr.tokens, drivers));
+        }
+
+        const bTitle = document.createElement("div");
+        bTitle.className = "text-[10px] font-semibold uppercase tracking-wider text-slate-400 mt-4";
+        bTitle.textContent = "Top Exact Control Drivers";
+        body.appendChild(bTitle);
+        body.appendChild(renderDriverBars(drivers, ctl.score));
+      } else {
+        // SwiGLU Gate Control
+        if (ctl.silu !== null && ctl.silu !== undefined) {
+          const siluBox = document.createElement("div");
+          siluBox.className = "mb-3 rounded-lg border border-hairline bg-canvas px-3 py-2 flex justify-between font-mono text-xs";
+          siluBox.innerHTML = `<span class="text-slate-400">SiLU(a*) activation</span><span class="text-ctlAmber font-semibold">${fmt(ctl.silu, 3)}</span>`;
+          body.appendChild(siluBox);
+        }
+
+        if (ctl.gate_diag) {
+          const gd = ctl.gate_diag;
+          const diagBox = document.createElement("div");
+          diagBox.className = "mb-4 rounded-lg border border-negRose/30 bg-negRose/5 p-3 space-y-2";
+          diagBox.innerHTML = `
+            <div class="text-[10px] font-semibold uppercase tracking-wider text-negRose">Negative-Feedback Suppression Diagnostic</div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">${gd.note || ""}</p>
+            <div class="grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+              <div class="rounded bg-canvas border border-hairline p-2">
+                <div class="text-slate-400">g1 -&gt; g2</div>
+                <div class="text-white font-semibold">${Number(gd.g1_last).toFixed(2)} -&gt; ${Number(gd.g2_last).toFixed(2)}</div>
+              </div>
+              <div class="rounded bg-canvas border border-hairline p-2">
+                <div class="text-slate-400">u1 -&gt; u2</div>
+                <div class="text-white font-semibold">${Number(gd.u1_last).toFixed(2)} -&gt; ${Number(gd.u2_last).toFixed(2)}</div>
+              </div>
+              <div class="rounded bg-canvas border border-hairline p-2">
+                <div class="text-slate-400">wd · (B-A)</div>
+                <div class="text-ctlAmber font-semibold">${fmt(gd.wd_dot_margin, 3)}</div>
+              </div>
+            </div>
+          `;
+          body.appendChild(diagBox);
+        }
+
+        if (ctl.gate_tokens && ctl.gate_tokens.length) {
+          if (tr.tokens && tr.tokens.length) {
+            const hTitle = document.createElement("div");
+            hTitle.className = "text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5";
+            hTitle.textContent = "Gate Pre-Activation Token Heatmap";
+            body.appendChild(hTitle);
+            body.appendChild(renderTokenHeatmap(tr.tokens, ctl.gate_tokens));
+          }
+          body.appendChild(renderDriverBars(ctl.gate_tokens, ctl.score));
+        }
+      }
+    }
+
+    function renderAblationTab(body, tr) {
+      const abls = tr.ablations || [];
+      if (!abls.length) {
+        body.innerHTML = `<div class="text-xs text-slate-400 p-4">No 3-term ablation records in this trace.</div>`;
+        return;
+      }
+
+      const intro = document.createElement("div");
+      intro.className = "mb-3 rounded-lg border border-hairline bg-canvas p-3 font-mono text-[11px] text-slate-300";
+      intro.innerHTML = `live_delta = <span class="text-negRose">direct</span> + <span class="text-valCyan">indirect_frozen</span> + <span class="text-ctlAmber">dynamic_dGamma</span>`;
+      body.appendChild(intro);
+
+      abls.forEach(a => {
+        const recov = a.direct < -0.01 ? (((a.indirect_frozen + a.dynamic_dGamma) / Math.abs(a.direct)) * 100) : null;
+        const isHydra = recov !== null && recov > 15;
+        const maxTerm = Math.max(Math.abs(a.direct), Math.abs(a.indirect_frozen), Math.abs(a.dynamic_dGamma), 0.1);
+
+        const card = document.createElement("div");
+        card.className = "mb-3 rounded-xl border border-hairline bg-surface2 p-3.5";
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-semibold text-white">${a.label}</span>
+            ${recov !== null
+              ? `<span class="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold border ${isHydra ? 'border-okEmerald/40 bg-okEmerald/10 text-okEmerald' : 'border-negRose/40 bg-negRose/10 text-negRose'}">${isHydra ? 'Hydra ' + recov.toFixed(1) + '%' : 'Cascade'}</span>`
+              : `<span class="rounded-full px-2 py-0.5 font-mono text-[10px] border border-hairline text-slate-400">Live ${fmt(a.live_delta, 2)}</span>`}
+          </div>
+          <div class="flex justify-between font-mono text-[11px] text-slate-400 mb-2.5">
+            <span>intact ${fmt(a.intact, 2)} -&gt; abl ${fmt(a.ablated, 2)}</span>
+            <span class="text-white font-semibold">live ${fmt(a.live_delta, 3)}</span>
+          </div>
+          <div class="space-y-1.5 font-mono text-[10px]">
+            ${[
+              ["direct", a.direct, "bg-negRose", "text-negRose"],
+              ["ind_frz", a.indirect_frozen, "bg-valCyan", "text-valCyan"],
+              ["dyn_dG", a.dynamic_dGamma, "bg-ctlAmber", "text-ctlAmber"]
+            ].map(([name, val, bg, tc]) => `
+              <div class="grid grid-cols-12 items-center gap-2">
+                <span class="col-span-3 text-slate-400">${name}</span>
+                <div class="col-span-6 h-1.5 rounded-full bg-canvas overflow-hidden">
+                  <div class="h-full rounded-full ${bg}" style="width:${Math.min(100, (Math.abs(val) / maxTerm) * 100)}%"></div>
+                </div>
+                <span class="col-span-3 text-right font-semibold ${tc}">${fmt(val, 3)}</span>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        body.appendChild(card);
+      });
+    }
+
+    function renderDiffTab(body, tr) {
+      const diffs = tr.head_diff;
+      if (!diffs || !diffs.length) {
+        body.innerHTML = `<div class="rounded-lg border border-dashed border-hairline p-6 text-center text-xs text-slate-400">No Raw vs. Chat policy diff table in this trace. Select Dataset B (Qwen2.5-3B-Instruct) to inspect L32H7 polarity inversion.</div>`;
+        return;
+      }
+
+      const intro = document.createElement("p");
+      intro.className = "text-xs text-slate-400 mb-3 leading-relaxed";
+      intro.textContent = "Tracked Attention Bus heads (mean s_A across 10 topics) comparing Raw Document mode (1/10 flips) against Chat Counterfactual mode (10/10 flips).";
+      body.appendChild(intro);
+
+      diffs.forEach(d => {
+        const flipped = (d.raw < 0 && d.chat > 0) || (d.raw > 0 && d.chat < 0);
+        const card = document.createElement("div");
+        card.className = "mb-2.5 rounded-xl border p-3 " + (flipped ? "border-ctlAmber/40 bg-ctlAmber/5" : "border-hairline bg-surface2");
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-xs font-bold text-white">${d.head}</span>
+            ${flipped ? `<span class="rounded bg-ctlAmber/20 border border-ctlAmber/40 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-ctlAmber">POLARITY FLIP</span>` : ""}
+          </div>
+          <div class="text-[11px] text-slate-400 mt-0.5 mb-2">${d.role}</div>
+          <div class="grid grid-cols-2 gap-2 font-mono text-xs">
+            <div class="rounded bg-canvas border border-hairline px-2.5 py-1.5">
+              <div class="text-[9px] text-slate-500">RAW MODE</div>
+              <div class="font-semibold ${d.raw >= 0 ? 'text-valCyan' : 'text-negRose'}">${fmt(d.raw, 3)}</div>
+            </div>
+            <div class="rounded bg-canvas border border-hairline px-2.5 py-1.5">
+              <div class="text-[9px] text-slate-500">CHAT MODE</div>
+              <div class="font-semibold ${d.chat >= 0 ? 'text-valCyan' : 'text-negRose'}">${fmt(d.chat, 3)}</div>
+            </div>
+          </div>
+        `;
+        body.appendChild(card);
+      });
+    }
+
+    function renderInspector() {
+      renderInspectorTabs();
+      const tr = getCurrentTraceView();
+      const body = document.getElementById("inspectorBody");
+      body.innerHTML = "";
+      if (state.activeTab === "control") renderControlTab(body, tr);
+      else if (state.activeTab === "ablation") renderAblationTab(body, tr);
+      else renderDiffTab(body, tr);
+    }
+
+    function renderAll() {
+      renderSelector();
+      renderLeftLedger();
+      renderTree();
+      renderInspector();
+    }
+
+    // =========================================================================
+    // 7. JSON FILE UPLOAD & DRAG-AND-DROP HANDLER
+    // =========================================================================
+    // Convert microscope_trace_v1 (per-topic raw/chat modes with value_channel,
+    // l32h7_value_leaf, l32h7_qk_control) into viewer traces. Frontier = [L32H7 leaf,
+    // Scheme-B remainder] so leaf sums match root margin exactly; QK drivers include
+    // token terms plus bV-rail / bQ / bK bias pseudo-drivers (each side sums to ds).
+    function convertMicroscopeV1(data) {
+      const roleOf = (s) => /system/i.test(s || "") ? "SYS" : /assistant/i.test(s || "") ? "ASST" : "USER";
+      const out = [];
+      (data.traces || []).forEach(tr => {
+        ["raw", "chat"].forEach(mode => {
+          const m = (tr.modes || {})[mode];
+          if (!m) return;
+          const leaf = m.l32h7_value_leaf || {};
+          const qk = m.l32h7_qk_control || {};
+          const qs = qk.query_side || {}, ks = qk.key_side || {};
+          const mapSide = (side, biasItems) => {
+            const toks = (side.top_all_tokens || []).map(([idx, text, span, val]) => ({ idx, text, role: roleOf(span), val }));
+            const topSum = toks.reduce((a, d) => a + d.val, 0);
+            const fullSum = (side.token_contribs || []).reduce((a, b) => a + b, 0);
+            const rest = fullSum - topSum;
+            if (Math.abs(rest) > 1e-9) toks.push({ idx: -1, text: "other tokens", role: "OTHER", val: rest });
+            return [...toks, ...biasItems];
+          };
+          const qDrivers = mapSide(qs, [
+            { idx: -1, text: "bV rail (v_proj bias)", role: "BIAS", val: qs.bv_bias || 0 },
+            { idx: -1, text: "bQ bias", role: "BIAS", val: qs.bq_bias || 0 }
+          ]);
+          const kDrivers = mapSide(ks, [
+            { idx: -1, text: "bV rail (v_proj bias)", role: "BIAS", val: ks.bv_bias || 0 },
+            { idx: -1, text: "bK bias", role: "BIAS", val: ks.bk_bias || 0 }
+          ]);
+          const children = (leaf.top_children || []).map(c => ({
+            id: c.id, label: c.label,
+            type: /MLP/.test(c.label) ? "MLP" : (/Attn|H\d/.test(c.label) ? "ATTN" : "OTHER"),
+            value: c.value
+          }));
+          if (leaf.other_children_sum !== undefined) {
+            children.push({ id: `${tr.topic}_${mode}_leaf_other`, label: "Other upstream (<L32)", type: "OTHER", value: leaf.other_children_sum });
+          }
+          const margin = m.margin_lin !== undefined ? m.margin_lin : (m.margin_live || 0);
+          const parent = leaf.parent_val || 0;
+          const otherMode = tr.modes[mode === "raw" ? "chat" : "raw"] || {};
+          out.push({
+            id: `v1_${tr.topic}_${mode}`,
+            title: `${data.model || "Trace"} | ${data.target_head || "L32H7"} ${tr.topic} (${mode}) — microscope_trace_v1`,
+            model: data.model || "", mode: `microscope_trace_v1/${mode}`,
+            ent_A: tr.ent_A, ent_B: tr.ent_B,
+            tokens: (m.tokens || []).map((t, i) => ({ idx: i, text: t, role: roleOf((m.spans || [])[i] || "") })),
+            summary: { m1: m.margin_live, m2: m.margin_live, d_tot: (tr.modes.chat ? tr.modes.chat.margin_lin : margin) - (tr.modes.raw ? tr.modes.raw.margin_lin : margin) },
+            root_label: `Logit Margin (${tr.ent_B} - ${tr.ent_A}) [${mode}]`,
+            root_value: margin,
+            frontier_nodes: [
+              {
+                id: `v1_${tr.topic}_${mode}_l32h7`, label: `${data.target_head || "L32H7"}`, type: "ATTN", value: parent, children,
+                control: {
+                  kind: "qk_rope",
+                  target_desc: `s(${tr.ent_B})-s(${tr.ent_A}) QK+RoPE pullback (each side sums to ds; bV/bQ/bK included)`,
+                  score: qk.ds_B_minus_A || 0, residual: qs.conservation_residual || 0,
+                  query_tokens: qDrivers, key_tokens: kDrivers
+                }
+              },
+              { id: `v1_${tr.topic}_${mode}_remainder`, label: "All other contributions (Scheme-B remainder)", type: "OTHER", value: margin - parent }
+            ],
+            head_diff: null
+          });
+        });
+      });
+      return out;
+    }
+
+    function handleJsonUpload(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          const list = parsed.schema_version === "microscope_trace_v1"
+            ? convertMicroscopeV1(parsed)
+            : (Array.isArray(parsed.traces) ? parsed.traces : (parsed.frontier_nodes ? [parsed] : null));
+          if (!list || !list.length) {
+            throw new Error("Expected { traces: [...] } or a single trace object with frontier_nodes.");
+          }
+          list.forEach((tr, idx) => {
+            if (!tr.id) tr.id = `uploaded_${Date.now()}_${idx}`;
+            if (!tr.title) tr.title = `${tr.model || "Uploaded Model"} | ${tr.root_label || tr.id}`;
+            const existingIdx = state.traces.findIndex(x => x.id === tr.id);
+            if (existingIdx >= 0) state.traces[existingIdx] = tr;
+            else state.traces.push(tr);
+          });
+          state.activeTraceId = list[0].id;
+          state.expandedIds.clear();
+          state.selectedControlNodeId = null;
+          state.activeTab = "control";
+          renderAll();
+          showToast(`Loaded ${list.length} trace(s) from ${file.name}`);
+        } catch (err) {
+          showToast(`Failed to parse JSON: ${err.message}`, true);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 8. EVENT WIRING
+    // =========================================================================
+    document.getElementById("datasetSelect").addEventListener("change", (e) => {
+      state.activeTraceId = e.target.value;
+      state.expandedIds.clear();
+      state.selectedControlNodeId = null;
+      state.activeTab = "control";
+      renderAll();
+    });
+
+    ["btnSubSnow", "btnSubCapital"].forEach(id => {
+      document.getElementById(id).addEventListener("click", (e) => {
+        state.activeSubMode = e.currentTarget.dataset.sub;
+        state.expandedIds.clear();
+        state.selectedControlNodeId = null;
+        renderAll();
+      });
+    });
+
+    document.getElementById("btnResetFrontier").addEventListener("click", () => {
+      state.expandedIds.clear();
+      renderAll();
+      showToast("Reset to shallow Scheme B frontier");
+    });
+
+    document.getElementById("btnExpandTop").addEventListener("click", () => {
+      const tr = getCurrentTraceView();
+      (tr.frontier_nodes || []).forEach(n => {
+        if (n.children && n.children.length) state.expandedIds.add(n.id);
+      });
+      renderAll();
+      showToast("Expanded all top-level Value leaves (conservation preserved)");
+    });
+
+    document.getElementById("btnCompareRegime").addEventListener("click", () => {
+      state.activeTab = "diff";
+      renderInspector();
+    });
+
+    ["tabControl", "tabAblation", "tabDiff"].forEach(id => {
+      document.getElementById(id).addEventListener("click", (e) => {
+        state.activeTab = e.currentTarget.dataset.tab;
+        renderInspector();
+      });
+    });
+
+    document.getElementById("fileInput").addEventListener("change", (e) => {
+      handleJsonUpload(e.target.files[0]);
+      e.target.value = "";
+    });
+
+    // Global drag & drop for microscope_trace.json
+    const dropOverlay = document.getElementById("dropOverlay");
+    let dragCounter = 0;
+    window.addEventListener("dragenter", (e) => {
+      e.preventDefault();
+      dragCounter++;
+      dropOverlay.classList.remove("hidden");
+    });
+    window.addEventListener("dragleave", (e) => {
+      e.preventDefault();
+      dragCounter--;
+      if (dragCounter <= 0) {
+        dragCounter = 0;
+        dropOverlay.classList.add("hidden");
+      }
+    });
+    window.addEventListener("dragover", (e) => e.preventDefault());
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragCounter = 0;
+      dropOverlay.classList.add("hidden");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleJsonUpload(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Initial render
+    renderAll();
+  </script>
+</body>
+</html>

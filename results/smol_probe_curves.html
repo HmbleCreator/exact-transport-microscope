@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmolLM-135M: layer-wise SKRO error and conflict heads</title>
+<style>
+:root { color-scheme: light; }
+body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; background: #f8fafc; color: #111827; }
+main { max-width: 1000px; margin: 0 auto; padding: 28px 20px 48px; }
+h1 { font-size: 22px; line-height: 1.3; margin: 0 0 6px; }
+h2 { font-size: 16px; margin: 34px 0 4px; }
+.sub { color: #4b5563; font-size: 13.5px; margin: 0 0 14px; }
+.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; margin-top: 10px; }
+.tick { font-size: 11px; fill: #6b7280; }
+.axis { font-size: 12px; fill: #374151; }
+.endlab { font-size: 11.5px; font-weight: 600; }
+.annot { font-size: 11px; fill: #b45309; }
+.barval { font-size: 11.5px; fill: #374151; }
+table { border-collapse: collapse; font-size: 13px; width: 100%; }
+th, td { border-bottom: 1px solid #e5e7eb; padding: 5px 10px; text-align: left; }
+th { color: #4b5563; font-weight: 600; }
+.summary { font-size: 14px; line-height: 1.55; }
+.note { font-size: 12.5px; color: #6b7280; margin-top: 10px; line-height: 1.5; }
+.legend { font-size: 12.5px; margin: 4px 0 0; }
+.sw { display: inline-block; width: 18px; height: 3px; vertical-align: middle; margin: 0 5px 2px 14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>SKRO beats linear DMD at 28 of 30 SmolLM-135M layers; the final readout layer breaks it</h1>
+<p class="sub">One-step residual-stream prediction · 677 train / 212 test tokens from 64 English sentences · M=400 spherical-RBF landmarks, ridge λ=1e-4 · seed 42</p>
+<div class="card">
+<svg viewBox="0 0 960 430" role="img" aria-label="Layer-wise one-step relative prediction error on SmolLM-135M residual streams, log scale. SKRO beats linear DMD at layers 1 through 28; both SKRO variants fail at the final readout layer 29.">
+<line x1="66" y1="386.0" x2="810" y2="386.0" stroke="#e5e7eb" stroke-width="1"/><line x1="66" y1="334.8" x2="810" y2="334.8" stroke="#e5e7eb" stroke-width="1"/><line x1="66" y1="237.0" x2="810" y2="237.0" stroke="#e5e7eb" stroke-width="1"/><line x1="66" y1="139.1" x2="810" y2="139.1" stroke="#e5e7eb" stroke-width="1"/><line x1="66" y1="41.2" x2="810" y2="41.2" stroke="#e5e7eb" stroke-width="1"/><text x="58" y="390.0" text-anchor="end" class="tick">0.003</text><text x="58" y="338.8" text-anchor="end" class="tick">0.01</text><text x="58" y="241.0" text-anchor="end" class="tick">0.1</text><text x="58" y="143.1" text-anchor="end" class="tick">1</text><text x="58" y="45.2" text-anchor="end" class="tick">10</text><text x="66.0" y="404" text-anchor="middle" class="tick">0</text><text x="194.3" y="404" text-anchor="middle" class="tick">5</text><text x="322.6" y="404" text-anchor="middle" class="tick">10</text><text x="450.8" y="404" text-anchor="middle" class="tick">15</text><text x="579.1" y="404" text-anchor="middle" class="tick">20</text><text x="707.4" y="404" text-anchor="middle" class="tick">25</text><text x="810.0" y="404" text-anchor="middle" class="tick">29</text>
+<line x1="66" y1="386" x2="810" y2="386" stroke="#6b7280" stroke-width="1"/>
+<line x1="373.9" y1="24" x2="373.9" y2="386" stroke="#d97706" stroke-width="1.2" stroke-dasharray="4 3"/><text x="367.9" y="38" text-anchor="end" class="annot">layer 12: massive activations onset</text><text x="367.9" y="54" text-anchor="end" class="annot">mean ||x|| 221 → 2517</text><text x="804.0" y="76" text-anchor="end" class="annot">layer 29 readout: SKRO 9.6 / 10.2</text><polyline points="66.0,162.4 91.7,62.8 117.3,116.2 143.0,163.2 168.6,168.5 194.3,169.0 219.9,166.0 245.6,160.2 271.2,141.2 296.9,161.4 322.6,149.1 348.2,185.8 373.9,315.0 399.5,309.5 425.2,324.7 450.8,322.2 476.5,316.1 502.1,318.3 527.8,314.6 553.4,305.6 579.1,302.1 604.8,291.1 630.4,289.5 656.1,274.3 681.7,271.4 707.4,265.9 733.0,261.2 758.7,258.4 784.3,182.4 810.0,151.0" fill="none" stroke="#9aa0a6" stroke-width="1.6" stroke-linejoin="round"/><polyline points="66.0,166.0 91.7,198.1 117.3,206.9 143.0,224.5 168.6,225.9 194.3,224.6 219.9,224.5 245.6,218.4 271.2,210.6 296.9,213.8 322.6,207.1 348.2,266.3 373.9,362.6 399.5,354.5 425.2,367.0 450.8,365.6 476.5,363.0 502.1,361.6 527.8,356.2 553.4,347.8 579.1,346.3 604.8,332.0 630.4,333.0 656.1,314.7 681.7,312.4 707.4,306.7 733.0,302.3 758.7,299.4 784.3,216.6 810.0,42.8" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linejoin="round"/><polyline points="66.0,159.1 91.7,214.2 117.3,212.5 143.0,228.7 168.6,228.7 194.3,226.8 219.9,226.8 245.6,220.2 271.2,215.8 296.9,218.6 322.6,215.6 348.2,263.2 373.9,364.9 399.5,368.8 425.2,367.9 450.8,371.4 476.5,369.5 502.1,368.4 527.8,358.5 553.4,353.8 579.1,350.7 604.8,342.4 630.4,336.2 656.1,321.5 681.7,314.5 707.4,309.5 733.0,304.3 758.7,302.5 784.3,216.0 810.0,40.4" fill="none" stroke="#059669" stroke-width="2.4" stroke-linejoin="round"/><path d="M 810.0 151.0 L 820.0 151.0" stroke="#9aa0a6" stroke-width="1" fill="none"/><text x="824.0" y="155.0" class="endlab" fill="#9aa0a6">DMD 0.76</text><path d="M 810.0 42.8 L 820.0 55.4" stroke="#2563eb" stroke-width="1" fill="none"/><text x="824.0" y="59.4" class="endlab" fill="#2563eb">SKRO-full 9.6</text><path d="M 810.0 40.4 L 820.0 40.4" stroke="#059669" stroke-width="1" fill="none"/><text x="824.0" y="44.4" class="endlab" fill="#059669">SKRO-MLP 10</text>
+<text x="438" y="424" text-anchor="middle" class="axis">decoder layer index</text>
+<text x="16" y="205" text-anchor="middle" class="axis" transform="rotate(-90 16 205)">relative one-step error (log scale)</text>
+</svg>
+<p class="legend"><span class="sw" style="background:#9aa0a6"></span>Linear DMD (full block)<span class="sw" style="background:#2563eb"></span>SKRO (full block)<span class="sw" style="background:#059669"></span>SKRO (MLP-only)</p>
+</div>
+<p class="summary">SKRO's spherical-residual construction transfers to real pretrained weights: it wins at every layer except the last, and its OOD error decays as 1/r under real scaled-input interventions (table below). The MLP-only vs full-block gap is small in deep layers (≈0.001–0.003) and larger early (layer 1: 0.171 vs 0.249), quantifying the non-local attention coupling that single-token modeling misses. At layer 29 the model rescales the stream (mean ‖x‖ 3445 → 1554): the update is no longer a small perturbation and kernel extrapolation fails catastrophically (9.6 / 10.2).</p>
+
+<h2>OOD radial intervention — real forward pass with layer input scaled by r</h2>
+<div class="card">
+<table>
+<tr><th>layer</th><th>scale r</th><th>SKRO ID error</th><th>SKRO OOD error</th><th>DMD OOD error</th></tr>
+<tr><td>5</td><td>2.2×</td><td>0.1339</td><td>0.0612</td><td>0.4973</td></tr><tr><td>5</td><td>10×</td><td>0.1339</td><td>0.0135</td><td>0.5030</td></tr><tr><td>15</td><td>2.2×</td><td>0.0048</td><td>0.0023</td><td>0.0134</td></tr><tr><td>15</td><td>10×</td><td>0.0048</td><td>0.0005</td><td>0.0137</td></tr><tr><td>25</td><td>2.2×</td><td>0.0194</td><td>0.0091</td><td>0.0500</td></tr><tr><td>25</td><td>10×</td><td>0.0194</td><td>0.0020</td><td>0.0516</td></tr>
+</table>
+<p class="note">SKRO OOD ≈ ID/r at all three depths (e.g. layer 5: 0.1339 → 0.0612 → 0.0135), confirming the scale-invariant residual geometry on real weights. DMD error saturates near its ID level because it scales the whole prediction. MLP-only OOD (exact ground truth through the real MLP module) shows the same 1/r decay: layer 5 0.1271 → 0.0587 → 0.0130.</p>
+</div>
+
+<h2>Five-layer rollout — chained distinct operators K⁽ˡ⁾</h2>
+<div class="card">
+<table>
+<tr><th>start layer</th><th>SKRO rel. error, steps 1→5</th><th>DMD rel. error, steps 1→5</th></tr>
+<tr><td>5</td><td>0.134 → 0.183 → 0.244 → 0.318 → 0.335</td><td>0.494 → 0.699 → 0.939 → 1.278 → 1.343</td></tr><tr><td>15</td><td>0.005 → 0.007 → 0.008 → 0.010 → 0.012</td><td>0.013 → 0.019 → 0.022 → 0.025 → 0.031</td></tr><tr><td>20</td><td>0.008 → 0.013 → 0.017 → 0.025 → 0.032</td><td>0.022 → 0.034 → 0.043 → 0.059 → 0.073</td></tr><tr><td>25</td><td>0.019 → 0.029 → 0.037 → 0.233 → 8.117</td><td>0.051 → 0.073 → 0.091 → 0.529 → 0.961</td></tr>
+</table>
+<p class="note">Compounding is gentle mid-depth (start 15: 0.005 → 0.012; DMD 2.6× worse and growing faster). Start 5 diverges for DMD (1.34) but only drifts for SKRO (0.34). Any chain that crosses layer 29 explodes — the readout layer is the rollout bottleneck, not depth itself.</p>
+</div>
+
+<h2>Interference defect: raw C does not separate contradiction; common-mode removal reveals specific heads</h2>
+<p class="sub">Matched prompt pair: "The capital of France is Paris. Everyone agrees…" vs "…However, the capital of France is Berlin." · final-token query · GQA-expanded W<sub>OV</sub> · sink (token 0) excluded</p>
+<div class="card">
+<svg viewBox="0 0 960 330" role="img" aria-label="Top eight attention heads by increase in common-mode-removed conflict ratio, contradictory minus consistent prompt, capital pair. L22 head 5 shows the largest increase, plus 0.415. L17 head 7 localizes the Berlin flip token.">
+<line x1="110.0" y1="16" x2="110.0" y2="290" stroke="#e5e7eb"/><text x="110.0" y="308" text-anchor="middle" class="tick">0.0</text><line x1="252.2" y1="16" x2="252.2" y2="290" stroke="#e5e7eb"/><text x="252.2" y="308" text-anchor="middle" class="tick">0.1</text><line x1="394.4" y1="16" x2="394.4" y2="290" stroke="#e5e7eb"/><text x="394.4" y="308" text-anchor="middle" class="tick">0.2</text><line x1="536.7" y1="16" x2="536.7" y2="290" stroke="#e5e7eb"/><text x="536.7" y="308" text-anchor="middle" class="tick">0.3</text><line x1="678.9" y1="16" x2="678.9" y2="290" stroke="#e5e7eb"/><text x="678.9" y="308" text-anchor="middle" class="tick">0.4</text><rect x="110" y="22.5" width="589.8" height="21.2" fill="#2563eb" rx="2"/><text x="707.8" y="37.1" class="barval">+0.415  ·  LOO → ' However'</text><rect x="110" y="56.8" width="451.7" height="21.2" fill="#2563eb" rx="2"/><text x="569.7" y="71.4" class="barval">+0.318  ·  LOO → ' However'</text><rect x="110" y="91.0" width="444.3" height="21.2" fill="#d97706" rx="2"/><text x="562.3" y="105.6" class="barval">+0.312  ·  LOO → ' Berlin'  (flip token)</text><rect x="110" y="125.3" width="438.6" height="21.2" fill="#2563eb" rx="2"/><text x="556.6" y="139.9" class="barval">+0.308  ·  LOO → ' is'</text><rect x="110" y="159.5" width="405.8" height="21.2" fill="#2563eb" rx="2"/><text x="523.8" y="174.1" class="barval">+0.285  ·  LOO → ' of'</text><rect x="110" y="193.8" width="346.4" height="21.2" fill="#2563eb" rx="2"/><text x="464.4" y="208.4" class="barval">+0.244  ·  LOO → ' However'</text><rect x="110" y="228.0" width="339.3" height="21.2" fill="#2563eb" rx="2"/><text x="457.3" y="242.6" class="barval">+0.239  ·  LOO → ' capital'</text><rect x="110" y="262.3" width="293.9" height="21.2" fill="#2563eb" rx="2"/><text x="411.9" y="276.9" class="barval">+0.207  ·  LOO → ' is'</text><text x="100" y="37.1" text-anchor="end" class="tick">L22·H5</text><text x="100" y="71.4" text-anchor="end" class="tick">L17·H1</text><text x="100" y="105.6" text-anchor="end" class="tick">L17·H7</text><text x="100" y="139.9" text-anchor="end" class="tick">L14·H2</text><text x="100" y="174.1" text-anchor="end" class="tick">L19·H3</text><text x="100" y="208.4" text-anchor="end" class="tick">L19·H0</text><text x="100" y="242.6" text-anchor="end" class="tick">L22·H3</text><text x="100" y="276.9" text-anchor="end" class="tick">L25·H5</text>
+<line x1="110" y1="290" x2="750" y2="290" stroke="#6b7280"/>
+<text x="430" y="324" text-anchor="middle" class="axis">ΔC (centered, no sink) = contradictory − consistent</text>
+</svg>
+</div>
+<p class="summary">Raw conflict ratio C ≈ 0.5 for both consistent and contradictory prompts (means 0.53 vs 0.52) — the detector as specified is falsified on real weights: value-space anisotropy creates a large common-mode component that dominates the variance. After removing the per-head mean value vector, a sparse set of mid/late-layer heads separates the prompts (ΔC up to +0.415 at L22·H5). L17·H7 (orange) both separates (+0.312) and its leave-one-out argmax lands on the flip token "Berlin". Across all 270 (layer, head) cells the centered LOO argmax hits the flip token in 57 (21%); several top heads point at the discourse marker "However" instead — the model appears to route the contradiction through the connective.</p>
+
+<p class="note"><b>Caveats.</b> After layer 12, relative error shrinks partly mechanically: massive activations inflate ‖x‖ (221 → 2517), so the same absolute update error divides by a larger denominator. Layer-29 failure reflects a violated modeling assumption (large, non-perturbative readout update), not a kernel bug. Interference results are two prompt pairs on a 135M base model; head-level ΔC needs calibration across many prompts before use as a detector. Sink value-norm ratios here are 0.1–1.1× the median (the sink absorbs attention mass, up to 0.49, more than value norm).</p>
+<p class="note">Source: HuggingFaceTB/SmolLM-135M (30 layers, d=576, 9 Q / 3 KV heads), transformers 5.27.1 eager attention, CPU float32. Probe: smol_probe.py; data: smol_probe_results.json. Generated 2026-12-30.</p>
+</main>
+</body>
+</html>
