@@ -46,14 +46,14 @@ Given input token embeddings $E(x) \in \mathbb{R}^{T \times d}$, record the prom
 
 - **Norm scales:** $c_1^{(\ell)}, c_2^{(\ell)}, c_{\text{final}} \in \mathbb{R}^{T \times 1}$ (the $1/\text{RMS}$ scalars),
 - **Attention maps:** $A^{(\ell, h)} \in \mathbb{R}^{T \times T}$ (post-softmax; RoPE, causal masking, and QK-Norm absorbed),
-- **MLP gate values:** $g^{(\ell)} = \operatorname{SiLU}\big(\tilde{Y}^{(\ell)} W_{\text{gate}}^{(\ell)\top}\big) \in \mathbb{R}^{T \times d_{\text{ff}}}$.
+- **MLP gate values:** $g^{(\ell)} = \mathrm{SiLU}\big(\tilde{Y}^{(\ell)} W_{\text{gate}}^{(\ell)\top}\big) \in \mathbb{R}^{T \times d_{\text{ff}}}$.
 
 With $\Gamma(x)$ frozen, every sub-block is an exact linear or affine map:
 
 $$\begin{aligned}
-\operatorname{Norm}(X)_t &= c_t \, (X_t \odot \gamma) \\
-\operatorname{Attn}^{(\ell)}(\tilde{X}) &= \sum_{h=1}^{H} A^{(\ell, h)} \big(\tilde{X} W_{V,h}^{(\ell)\top} + \mathbf{1} b_{V,h}^{(\ell)\top}\big) W_{O,h}^{(\ell)\top} + \mathbf{1} b_O^{(\ell)\top} \\
-\operatorname{MLP}^{(\ell)}(\tilde{Y})_t &= \Big(\big(\tilde{Y}_t W_{\text{up}}^{(\ell)\top}\big) \odot g_t^{(\ell)}\Big) W_{\text{down}}^{(\ell)\top}
+\mathrm{Norm}(X)_t &= c_t \, (X_t \odot \gamma) \\
+\mathrm{Attn}^{(\ell)}(\tilde{X}) &= \sum_{h=1}^{H} A^{(\ell, h)} \big(\tilde{X} W_{V,h}^{(\ell)\top} + \mathbf{1} b_{V,h}^{(\ell)\top}\big) W_{O,h}^{(\ell)\top} + \mathbf{1} b_O^{(\ell)\top} \\
+\mathrm{MLP}^{(\ell)}(\tilde{Y})_t &= \Big(\big(\tilde{Y}_t W_{\text{up}}^{(\ell)\top}\big) \odot g_t^{(\ell)}\Big) W_{\text{down}}^{(\ell)\top}
 \end{aligned}$$
 
 Composing all $L$ blocks produces the live logits with zero Taylor remainder:
@@ -75,12 +75,12 @@ $$
 - **Scheme B (Direct Residual Decomposition):** Expand the residual stream directly at the output:
 
 $$
-m = \langle v, E_T \rangle + \sum_{\ell=0}^{L-1} \langle v, \operatorname{Attn}^{(\ell)}_T \rangle + \sum_{\ell=0}^{L-1} \langle v, \operatorname{MLP}^{(\ell)}_T \rangle
+m = \langle v, E_T \rangle + \sum_{\ell=0}^{L-1} \langle v, \mathrm{Attn}^{(\ell)}_T \rangle + \sum_{\ell=0}^{L-1} \langle v, \mathrm{MLP}^{(\ell)}_T \rangle
 $$
 
 - **Leaf Replacement:** Replace any Scheme-B head or neuron leaf with its exact one-step adjoint children across upstream blocks $<\ell$. Conservation holds at every frontier depth (verified to $\sim 10^{-7}$ in float32/float64 comparisons and $\sim 10^{-16}$ internally), smoothly interpolating between Scheme B (shallow) and Scheme A (full).
 
-- **Control Channel (SwiGLU & QK+RoPE):** Pull a SwiGLU gate pre-activation $a_{t,k} = \tilde{Y}_t \cdot W_{\text{gate},k}^{(\ell)}$ or an attention-logit contrast back through layers $<\ell$:
+- **Control Channel (SwiGLU & QK+RoPE):** Pull a SwiGLU gate pre-activation $`a_{t,k} = \tilde{Y}_t \cdot W_{\text{gate},k}^{(\ell)}`$ or an attention-logit contrast back through layers $<\ell$:
 
 $$
 s_{ij} = \frac{1}{\sqrt{d_h}} \Big(R_i \big(W_Q \tilde{x}_i + b_Q\big)\Big)^\top \Big(R_j \big(W_K \tilde{x}_j + b_K\big)\Big)
@@ -121,9 +121,9 @@ Positive $\Delta m_{\text{dyn}}$ (opposing the cut) quantifies **Hydra self-heal
 
 ### 4.1 SKRO & the Denominator Illusion (`SmolLM-135M`)
 
-- **v1 Layer-29 explosion was a hook bug:** v1 appeared to show SKRO exploding at Layer 29 ($9.64$ full / $10.19$ MLP) because Hugging Face `hidden_states[30]` already has final `model.norm` applied ($\max \lvert \operatorname{norm}(h_{29}^{\text{hook}}) - h_{30} \rvert = 0.0$). Capturing raw pre-norm block outputs dropped L29 error to **$0.225$ / $0.213$**. $\gamma$-weighted directions and tuned $\lambda$ changed error by $\le 0.004$, falsifying the "activation cone" hypothesis.
+- **v1 Layer-29 explosion was a hook bug:** v1 appeared to show SKRO exploding at Layer 29 ($9.64$ full / $10.19$ MLP) because Hugging Face `hidden_states[30]` already has final `model.norm` applied ($\max \lvert \mathrm{norm}(h_{29}^{\text{hook}}) - h_{30} \rvert = 0.0$). Capturing raw pre-norm block outputs dropped L29 error to **$0.225$ / $0.213$**. $\gamma$-weighted directions and tuned $\lambda$ changed error by $\le 0.004$, falsifying the "activation cone" hypothesis.
 - **Full-state error hides mid-layer failure:** Using increment-relative error $\varepsilon_\Delta = \lVert \Delta - \hat{\Delta} \rVert / \lVert \Delta \rVert$, deep layers L13–L27 score **$0.64\text{–}0.90$** (capturing only 10–35% of the update while riding a large residual norm $\lVert x \rVert \sim 3000$). Genuine smooth capture concentrates only at norm-reshaping layers L11, L12, L28, and L29 ($\varepsilon_\Delta \in [0.04, 0.22]$).
-- **Singular kernel matrix diagnosed:** $\operatorname{cond}(K_{CC}) \sim 10^{20}$ traced to bit-identical position-0 `"The"` landmarks across 23/48 sentences; deduplicating lowered $\operatorname{cond}$ to $3.6\times 10^7$ with unchanged predictions.
+- **Singular kernel matrix diagnosed:** $\mathrm{cond}(K_{CC}) \sim 10^{20}$ traced to bit-identical position-0 `"The"` landmarks across 23/48 sentences; deduplicating lowered $\mathrm{cond}$ to $3.6\times 10^7$ with unchanged predictions.
 
 ### 4.2 Contradiction Heads: Correlation $\neq$ Causation
 
